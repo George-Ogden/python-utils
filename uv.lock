@@ -646,8 +646,8 @@ types = [
 [package.metadata]
 requires-dist = [
     { name = "extra-type-helpers", specifier = ">=0.8.4" },
-    { name = "kaleido", marker = "extra == 'plotting'", specifier = ">=1.5.1" },
-    { name = "plotly", marker = "extra == 'plotting'", specifier = ">=7.1.0" },
+    { name = "kaleido", marker = "extra == 'plotting'", specifier = ">=1.0.0" },
+    { name = "plotly", marker = "extra == 'plotting'", specifier = ">=6" },
     { name = "typing-extensions", marker = "python_full_version < '3.15'", specifier = ">=4.16" },
 ]
 provides-extras = ["plotting"]
