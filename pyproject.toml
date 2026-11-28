@@ -21,8 +21,8 @@ utils = "utils.plugins.pytest_plugin"
 
 [project.optional-dependencies]
 plotting = [
-  "kaleido>=1.5.1",
-  "plotly>=7.1.0",
+  "kaleido>=1.0.0",
+  "plotly>=6",
 ]
 
 [dependency-groups]
@@ -41,8 +41,8 @@ docs = [
 lint = [
   "linter==2.1.3",
   "prek",
-  "ruff==0.17.5",
-  "semgrep==1.185.0",
+  "ruff==0.17.6",
+  "semgrep==1.187.0",
 ]
 test = [
   "georges-utils[plotting]",
@@ -56,7 +56,7 @@ test = [
 types = [
   "mypy",
   "mypy-pytest-plugin ; python_full_version >= '3.12'",
-  "ty==0.0.104",
+  "ty==0.0.112",
   { include-group = "test" },
 ]
 
