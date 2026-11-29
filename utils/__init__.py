@@ -6,6 +6,7 @@ from .decrement import decrement
 from .errors import NotImplementedYetError, UnreachableError, todo, unimplemented, unreachable
 from .identity import identity
 from .increment import increment
+from .iter_once import iter_once
 from .min_max import min_max
 from .round import round
 
@@ -19,6 +20,7 @@ __all__ = [
     "decrement",
     "identity",
     "increment",
+    "iter_once",
     "min_max",
     "round",
     "todo",

@@ -30,6 +30,7 @@ dev = [
   "mirror-rorrim ; python_full_version >= '3.12'",
   "py-spy",
   { include-group = "lint" },
+  { include-group = "neovim" },
   { include-group = "test" },
   { include-group = "types" },
 ]
@@ -56,8 +57,17 @@ test = [
 types = [
   "mypy",
   "mypy-pytest-plugin ; python_full_version >= '3.12'",
-  "ty==0.0.112",
+  "ty==0.0.113",
   { include-group = "test" },
+]
+neovim = [
+  "debugpy",
+  "ipykernel",
+  "jupyter-client",
+  "nbformat",
+  "plotly<7",
+  "pynvim",
+  "ueberzug",
 ]
 
 [build-system]

@@ -12,6 +12,7 @@ Install with `uv pip install georges-utils`.
 ::: utils.identity
 ::: utils.increment
 ::: utils.decrement
+::: utils.iter_once
 ::: utils.min_max
 ::: utils.round
 
