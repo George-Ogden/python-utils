@@ -4,6 +4,7 @@ from pathlib import Path
 import random
 
 from debug import CONFIG
+from inline_snapshot import external_file
 import pytest
 
 from .pytest_plugin import filepath as filepath
@@ -57,3 +58,8 @@ def test_test_path(test_path: Path) -> None:
 @pytest.mark.typed
 def test_test_dir(test_dir: Path) -> None:
     assert test_dir == Path("utils/plugins").absolute()
+
+
+@pytest.mark.typed
+def test_inline_snapshot_snap_files(test_dir: Path) -> None:
+    assert "" == external_file(test_dir / "snapshots" / "empty-snapshot.snap")  # ruff: ignore[yoda-conditions]
