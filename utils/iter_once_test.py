@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 import pytest
 
 from utils import iter_once
@@ -17,3 +19,6 @@ def test_iter_once() -> None:
     y = iter_once(-1.0)
     assert list(y) == [-1.0]
     assert list(y) == []
+
+    if TYPE_CHECKING:
+        _ = iter_once(())[0]  # type: ignore[index]  # ty: ignore[not-subscriptable]
