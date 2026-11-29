@@ -6,6 +6,7 @@ They are automatically loaded when this module is installed.
 from pathlib import Path
 import random
 
+import inline_snapshot
 import pytest
 
 from .. import AutoId
@@ -101,3 +102,8 @@ def test_dir(test_path: Path) -> Path:
 def reset_global_id() -> None:
     """Reset all `AutoId` subclasses between each test."""
     AutoId._reset_all_global_ids()
+
+
+@pytest.fixture(autouse=True, scope="session")
+def register_inline_snapshot_alias() -> None:
+    inline_snapshot.register_format_alias(".snap", ".txt")
