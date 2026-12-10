@@ -10,10 +10,10 @@ on:
 
 jobs:
   run-pytest-lowest:
-    uses: George-Ogden/actions/.github/workflows/python-test.yaml@v5.2.2
+    uses: George-Ogden/actions/.github/workflows/python-test.yaml@v5.2.4
     with:
       python-versions: "['3.12','3.13','3.14','3.15']"
-      pytest-flags: -vv -m "not local"
+      pytest-flags: -vv -m "not local" --inline-snapshot=disable
       package-resolution: lowest-direct
 
   run-pytest-highest:
