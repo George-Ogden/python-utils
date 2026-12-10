@@ -7,6 +7,7 @@ from typing import Self
 from extra_types.types import New, Unmodified
 import polars as pl
 from polars.exceptions import PolarsError
+from polars.testing import assert_frame_equal
 
 
 class Database:
@@ -32,6 +33,40 @@ class Database:
 
     def __repr__(self) -> str:
         return str.join("\n\n", (f"{table}\n{self[table]}" for table in self.table_names()))
+
+    def assert_eq(self, other: Self) -> None:
+        """Assert that this database exactly matches another, including float values."""
+        self._assert_table_names_equal(other)
+        self._assert_tables_equal(other, check_exact=True)
+
+    def assert_close(self, other: Self, *, rel_tol: float = 1e-5, abs_tol: float = 1e-8) -> None:
+        """Assert that this database matches another, allowing float values within tolerance."""
+        self._assert_table_names_equal(other)
+        self._assert_tables_equal(other, check_exact=False, rel_tol=rel_tol, abs_tol=abs_tol)
+
+    def _assert_table_names_equal(self, other: Self) -> None:
+        self_tables = sorted(self.table_names())
+        other_tables = sorted(other.table_names())
+        if self_tables != other_tables:
+            raise AssertionError(
+                f"Database table names differ: {self_tables!r} != {other_tables!r}"
+            )
+
+    def _assert_tables_equal(
+        self, other: Self, *, check_exact: bool, rel_tol: float = 1e-5, abs_tol: float = 1e-8
+    ) -> None:
+        for table_name in sorted(self.table_names()):
+            try:
+                assert_frame_equal(
+                    self[table_name],
+                    other[table_name],
+                    check_exact=check_exact,
+                    rel_tol=rel_tol,
+                    abs_tol=abs_tol,
+                    check_column_order=False,
+                )
+            except AssertionError as error:
+                raise AssertionError(f"Database table {table_name!r} differs:\n{error}") from error
 
     def filter(self, expression: pl.Expr) -> New[Self]:
         """Apply a filter to all tables in the database. If it fails on a table, the original table is returned."""

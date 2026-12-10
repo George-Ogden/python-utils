@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 import sqlite3
 
@@ -21,6 +21,131 @@ def database(tmp_path: Path) -> Path:
     database_path = tmp_path / "database.sqlite"
     sqlite3.connect(database_path).close()
     return database_path
+
+
+@pytest.mark.parametrize("assertion", [Database.assert_eq, Database.assert_close])
+def test_database_assertions_accept_matching_tables(
+    assertion: Callable[[Database, Database], None],
+) -> None:
+    # Table insertion order should not matter when names and contents match.
+    expected = Database(
+        dict(
+            customers=pl.DataFrame(dict(name=["Ari", "Bo"], visits=[2, 4])),
+            sales=pl.DataFrame(dict(total=[10.5, 20.0])),
+        )
+    )
+    actual = Database(
+        dict(
+            sales=pl.DataFrame(dict(total=[10.5, 20.0])),
+            customers=pl.DataFrame(dict(name=["Ari", "Bo"], visits=[2, 4])),
+        )
+    )
+
+    assertion(expected, actual)
+
+
+@pytest.mark.parametrize("assertion", [Database.assert_eq, Database.assert_close])
+def test_database_assertions_accept_empty_databases(
+    assertion: Callable[[Database, Database], None],
+) -> None:
+    assertion(Database({}), Database({}))
+
+
+@pytest.mark.parametrize("assertion", [Database.assert_eq, Database.assert_close])
+@pytest.mark.parametrize(
+    "original",
+    [pl.DataFrame(dict(name=["Ivy", "Leo", "Mia"], age=[12, 13, 14], score=[91.0, 88.5, 75.25]))],
+)
+@pytest.mark.parametrize(
+    "actual, matches",
+    [
+        # Identical
+        pytest.param(
+            pl.DataFrame(
+                dict(name=["Ivy", "Leo", "Mia"], age=[12, 13, 14], score=[91.0, 88.5, 75.25])
+            ),
+            True,
+            id="matching-multiple-columns-and-rows",
+        ),
+        # Reversed columns
+        pytest.param(
+            pl.DataFrame(
+                dict(score=[91.0, 88.5, 75.25], age=[12, 13, 14], name=["Ivy", "Leo", "Mia"])
+            ),
+            True,
+            id="different-column-order",
+        ),
+        # Reversed records
+        pytest.param(
+            pl.DataFrame(
+                dict(name=["Mia", "Leo", "Ivy"], age=[14, 13, 12], score=[75.25, 88.5, 91.0])
+            ),
+            False,
+            id="different-row-order",
+        ),
+    ],
+)
+@pytest.mark.typed
+def test_database_assertions_compare_multiple_rows_and_columns(
+    assertion: Callable[[Database, Database], None],
+    original: pl.DataFrame,
+    actual: pl.DataFrame,
+    matches: bool,
+) -> None:
+    expected = Database(dict(students=original))
+    other = Database(dict(students=actual))
+
+    if matches:
+        assertion(expected, other)
+    else:
+        with pytest.raises(AssertionError, match="students"):
+            assertion(expected, other)
+
+
+@pytest.mark.typed
+def test_assert_eq_requires_exact_float_values() -> None:
+    expected = Database(dict(readings=pl.DataFrame(dict(temperature=[21.0]))))
+    actual = Database(dict(readings=pl.DataFrame(dict(temperature=[21.000001]))))
+
+    with pytest.raises(AssertionError, match="readings"):
+        expected.assert_eq(actual)
+
+
+@pytest.mark.typed
+def test_assert_close_allows_nearby_float_values() -> None:
+    expected = Database(dict(readings=pl.DataFrame(dict(temperature=[21.0]))))
+    actual = Database(dict(readings=pl.DataFrame(dict(temperature=[21.000000001]))))
+
+    expected.assert_close(actual)
+
+
+@pytest.mark.typed
+def test_assert_close_still_requires_exact_integer_values() -> None:
+    expected = Database(dict(inventory=pl.DataFrame(dict(quantity=[10]))))
+    actual = Database(dict(inventory=pl.DataFrame(dict(quantity=[11]))))
+
+    with pytest.raises(AssertionError, match="inventory"):
+        expected.assert_close(actual)
+
+
+@pytest.mark.typed
+def test_assert_close_integer_values_ignore_float_tolerance() -> None:
+    expected = Database(dict(inventory=pl.DataFrame(dict(quantity=[10]))))
+    actual = Database(dict(inventory=pl.DataFrame(dict(quantity=[11]))))
+
+    with pytest.raises(AssertionError, match="inventory"):
+        expected.assert_close(actual, abs_tol=1)
+
+
+@pytest.mark.typed
+def test_database_assertions_require_matching_table_names() -> None:
+    expected = Database(dict(customers=pl.DataFrame(dict(name=["Ari"]))))
+    actual = Database(dict(clients=pl.DataFrame(dict(name=["Ari"]))))
+
+    with pytest.raises(AssertionError, match="table names"):
+        expected.assert_eq(actual)
+    with pytest.raises(AssertionError, match="table names"):
+        expected.assert_close(actual)
 
 
 @pytest.mark.typed
