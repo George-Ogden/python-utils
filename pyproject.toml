@@ -6,7 +6,6 @@ license-files = ["LICENSE"]
 authors = [{ name = "George Ogden" }]
 dependencies = [
   "extra-type-helpers>=0.8.4",
-  "polars>=2.0.0",
   "typing-extensions>=4.16 ; python_full_version < '3.15'",
 ]
 dynamic = ["version"]
@@ -24,6 +23,9 @@ utils = "utils.plugins.pytest_plugin"
 plotting = [
   "kaleido>=1.0.0",
   "plotly>=6",
+]
+database = [
+  "polars>=2.0.0",
 ]
 
 [dependency-groups]
@@ -46,7 +48,7 @@ lint = [
   "semgrep==1.189.0",
 ]
 test = [
-  "georges-utils[plotting]",
+  "georges-utils[database,plotting]",
   "inline-snapshot",
   "more-itertools",
   "numpy",
