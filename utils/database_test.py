@@ -58,6 +58,17 @@ def test_missing_attribute_with_similarly_named_table(
 
 
 @pytest.mark.typed
+def test_setitem_adds_table_accessible_as_attribute(in_memory_database: sqlite3.Connection) -> None:
+    db = Database.from_connection(in_memory_database)
+    table = pl.DataFrame(dict(name=["Elton", "Elvis"], songs=[25, 300]))
+
+    db["singers"] = table
+
+    assert_frame_equal(db.singers, table)
+    assert_frame_equal(db["singers"], table)
+
+
+@pytest.mark.typed
 def test_read_reads_database(database: Path) -> None:
     with sqlite3.connect(database) as connection:
         connection.execute("CREATE TABLE books (title TEXT, pages INTEGER)")
