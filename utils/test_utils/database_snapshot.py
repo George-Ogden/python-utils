@@ -1,7 +1,9 @@
+import difflib
 from pathlib import Path
 
 from inline_snapshot import BinaryDiff, Format, register_format
-from rich.markup import escape
+from rich.syntax import Syntax
+from rich.text import Text
 
 from utils import unimplemented
 
@@ -37,5 +39,23 @@ class DatabaseFormat(BinaryDiff, Format[Database]):
     def decode(self, path: Path) -> Database:
         return SnapshotDatabase.read(path)
 
-    def rich_show(self, path: Path) -> str:
-        return escape(repr(self.decode(path)))
+    def _text(self, path: Path) -> str:
+        return repr(self.decode(path))
+
+    def rich_show(self, path: Path) -> Text:
+        return Text(self._text(path))
+
+    def rich_diff(self, original: Path, new: Path) -> Text | Syntax:
+        diff = str.join(
+            "\n",
+            difflib.unified_diff(
+                self._text(original).splitlines(),
+                self._text(new).splitlines(),
+                fromfile="original",
+                tofile="new",
+                lineterm="",
+            ),
+        )
+        if not diff:
+            return Text("no visible difference (the .sqlite bytes changed)")
+        return Syntax(diff, "diff", theme="ansi_dark")
