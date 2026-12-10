@@ -69,6 +69,22 @@ def test_setitem_adds_table_accessible_as_attribute(in_memory_database: sqlite3.
 
 
 @pytest.mark.typed
+def test_filter_applies_to_compatible_tables_and_preserves_others() -> None:
+    customers = pl.DataFrame(dict(name=["Ari", "Bo", "Cal"], subscribed=[True, False, True]))
+    invoices = pl.DataFrame(dict(invoice_id=[101, 102], total=[25, 40]))
+    db = Database(dict(customers=customers, invoices=invoices))
+
+    filtered = db.filter(pl.col("subscribed"))
+
+    assert filtered is not db
+    assert_frame_equal(
+        filtered["customers"], pl.DataFrame(dict(name=["Ari", "Cal"], subscribed=[True, True]))
+    )
+    assert_frame_equal(filtered["invoices"], invoices)
+    assert_frame_equal(db["customers"], customers)
+
+
+@pytest.mark.typed
 def test_read_reads_database(database: Path) -> None:
     with sqlite3.connect(database) as connection:
         connection.execute("CREATE TABLE books (title TEXT, pages INTEGER)")
