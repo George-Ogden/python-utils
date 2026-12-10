@@ -1,26 +1,51 @@
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from pathlib import Path
 import sqlite3
 
 import polars as pl
-from polars.testing import assert_frame_equal
 import pytest
 
 from .database import Database
 
 
 @pytest.fixture
-def in_memory_database() -> Iterator[sqlite3.Connection]:
+def in_memory_database() -> Generator[sqlite3.Connection]:
     connection = sqlite3.connect(":memory:")
     yield connection
     connection.close()
 
 
 @pytest.fixture
-def database(tmp_path: Path) -> Path:
-    database_path = tmp_path / "database.sqlite"
-    sqlite3.connect(database_path).close()
-    return database_path
+def db_path(tmp_path: Path) -> Path:
+    db_path = tmp_path / "database.sqlite"
+    sqlite3.connect(db_path).close()
+    return db_path
+
+
+@pytest.fixture
+def database(db_path: Path) -> Generator[sqlite3.Connection]:
+    connection = sqlite3.connect(db_path)
+    yield connection
+    connection.close()
+
+
+@pytest.mark.typed
+def test_read_reads_database(db_path: Path, database: sqlite3.Connection) -> None:
+    database.execute("CREATE TABLE books (title TEXT, pages INTEGER)")
+    database.executemany("INSERT INTO books VALUES (?, ?)", [("Dune", 412), ("Piranesi", 272)])
+    database.commit()
+
+    expected = Database(
+        dict(books=pl.DataFrame(dict(title=["Dune", "Piranesi"], pages=[412, 272])))
+    )
+    restored = Database.read(db_path)
+    restored.assert_eq(expected)
+
+
+@pytest.mark.typed
+def test_read_empty_database(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        Database.read(tmp_path / "thisfiledoesnotexist")
 
 
 @pytest.mark.parametrize("assertion", [Database.assert_eq, Database.assert_close])
@@ -41,13 +66,14 @@ def test_database_assertions_accept_matching_tables(
         )
     )
 
-    assertion(expected, actual)
+    assertion(actual, expected)
 
 
 @pytest.mark.parametrize("assertion", [Database.assert_eq, Database.assert_close])
 def test_database_assertions_accept_empty_databases(
     assertion: Callable[[Database, Database], None],
 ) -> None:
+    # Empty inputs should compare equal in both exact and tolerant modes.
     assertion(Database({}), Database({}))
 
 
@@ -96,10 +122,10 @@ def test_database_assertions_compare_multiple_rows_and_columns(
     other = Database(dict(students=actual))
 
     if matches:
-        assertion(expected, other)
+        assertion(other, expected)
     else:
         with pytest.raises(AssertionError, match="students"):
-            assertion(expected, other)
+            assertion(other, expected)
 
 
 @pytest.mark.typed
@@ -108,7 +134,7 @@ def test_assert_eq_requires_exact_float_values() -> None:
     actual = Database(dict(readings=pl.DataFrame(dict(temperature=[21.000001]))))
 
     with pytest.raises(AssertionError, match="readings"):
-        expected.assert_eq(actual)
+        actual.assert_eq(expected)
 
 
 @pytest.mark.typed
@@ -116,7 +142,7 @@ def test_assert_close_allows_nearby_float_values() -> None:
     expected = Database(dict(readings=pl.DataFrame(dict(temperature=[21.0]))))
     actual = Database(dict(readings=pl.DataFrame(dict(temperature=[21.000000001]))))
 
-    expected.assert_close(actual)
+    actual.assert_close(expected)
 
 
 @pytest.mark.typed
@@ -125,7 +151,7 @@ def test_assert_close_still_requires_exact_integer_values() -> None:
     actual = Database(dict(inventory=pl.DataFrame(dict(quantity=[11]))))
 
     with pytest.raises(AssertionError, match="inventory"):
-        expected.assert_close(actual)
+        actual.assert_close(expected)
 
 
 @pytest.mark.typed
@@ -134,7 +160,7 @@ def test_assert_close_integer_values_ignore_float_tolerance() -> None:
     actual = Database(dict(inventory=pl.DataFrame(dict(quantity=[11]))))
 
     with pytest.raises(AssertionError, match="inventory"):
-        expected.assert_close(actual, abs_tol=1)
+        actual.assert_close(expected, abs_tol=1)
 
 
 @pytest.mark.typed
@@ -143,9 +169,9 @@ def test_database_assertions_require_matching_table_names() -> None:
     actual = Database(dict(clients=pl.DataFrame(dict(name=["Ari"]))))
 
     with pytest.raises(AssertionError, match="table names"):
-        expected.assert_eq(actual)
+        actual.assert_eq(expected)
     with pytest.raises(AssertionError, match="table names"):
-        expected.assert_close(actual)
+        actual.assert_close(expected)
 
 
 @pytest.mark.typed
@@ -155,8 +181,8 @@ def test_from_connection_reads_database(in_memory_database: sqlite3.Connection) 
 
     db = Database.from_connection(in_memory_database)
 
-    assert list(db.table_names()) == ["planets"]
-    assert_frame_equal(db["planets"], pl.DataFrame(dict(name=["Mars", "Venus"], moons=[2, 0])))
+    expected = Database(dict(planets=pl.DataFrame(dict(name=["Mars", "Venus"], moons=[2, 0]))))
+    db.assert_eq(expected)
 
 
 @pytest.mark.typed
@@ -189,8 +215,9 @@ def test_setitem_adds_table_accessible_as_attribute(in_memory_database: sqlite3.
 
     db["singers"] = table
 
-    assert_frame_equal(db.singers, table)
-    assert_frame_equal(db["singers"], table)
+    expected = Database(dict(singers=db.singers))
+    db.assert_eq(expected)
+    assert db["singers"] is table
 
 
 @pytest.mark.typed
@@ -202,30 +229,117 @@ def test_filter_applies_to_compatible_tables_and_preserves_others() -> None:
     filtered = db.filter(pl.col("subscribed"))
 
     assert filtered is not db
-    assert_frame_equal(
-        filtered["customers"], pl.DataFrame(dict(name=["Ari", "Cal"], subscribed=[True, True]))
-    )
-    assert_frame_equal(filtered["invoices"], invoices)
-    assert_frame_equal(db["customers"], customers)
-
-
-@pytest.mark.typed
-def test_read_reads_database(database: Path) -> None:
-    with sqlite3.connect(database) as connection:
-        connection.execute("CREATE TABLE books (title TEXT, pages INTEGER)")
-        connection.executemany(
-            "INSERT INTO books VALUES (?, ?)", [("Dune", 412), ("Piranesi", 272)]
+    expected = Database(
+        dict(
+            customers=pl.DataFrame(dict(name=["Ari", "Cal"], subscribed=[True, True])),
+            invoices=invoices,
         )
-
-    db = Database.read(database)
-
-    assert list(db.table_names()) == ["books"]
-    assert_frame_equal(
-        db["books"], pl.DataFrame(dict(title=["Dune", "Piranesi"], pages=[412, 272]))
     )
+    filtered.assert_eq(expected)
+    original = Database(dict(customers=customers, invoices=invoices))
+    db.assert_eq(original)
 
 
 @pytest.mark.typed
-def test_read_empty_database(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError):
-        Database.read(tmp_path / "thisfiledoesnotexist")
+def test_write_empty_table(db_path: Path) -> None:
+    original = Database(
+        dict(empty_inventory=pl.DataFrame(schema=dict(item=pl.String, quantity=pl.Int64)))
+    )
+
+    original.write(db_path)
+    restored = Database.read(db_path)
+    # SQLite queries cannot infer the declared types of a table with no rows.
+    expected = Database(
+        dict(empty_inventory=pl.DataFrame(schema=dict(item=pl.Null, quantity=pl.Null)))
+    )
+    restored.assert_eq(expected)
+
+    with sqlite3.connect(db_path) as connection:
+        assert [row[1] for row in connection.execute("PRAGMA table_info(empty_inventory)")] == [
+            "item",
+            "quantity",
+        ]
+
+
+@pytest.mark.typed
+def test_write_supported_sqlite_dtypes(db_path: Path) -> None:
+    table = pl.DataFrame(
+        dict(
+            integer=[1, None],
+            real=[1.5, None],
+            boolean=[True, None],
+            text=["hello", None],
+            blob=[b"data", None],
+        )
+    )
+
+    original = Database(dict(values=table))
+    original.write(db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        assert [row[2] for row in connection.execute('PRAGMA table_info("values")')] == [
+            "INTEGER",
+            "FLOAT",
+            "INTEGER",
+            "TEXT",
+            "BLOB",
+        ]
+
+    restored = Database.read(db_path)
+    # SQLite represents booleans as integers, so compare against that read-back dtype.
+    expected = Database(dict(values=table.with_columns(pl.col("boolean").cast(pl.Int64))))
+    restored.assert_eq(expected)
+
+
+@pytest.mark.typed
+def test_write_table_with_no_columns_raises(db_path: Path) -> None:
+    original = Database(dict(empty=pl.DataFrame()))
+
+    with pytest.raises(ValueError, match="no columns"):
+        original.write(db_path)
+
+
+@pytest.mark.typed
+def test_write_ignores_primary_and_foreign_keys(db_path: Path, tmp_path: Path) -> None:
+    source = tmp_path / "source.sqlite"
+    with sqlite3.connect(source) as connection:
+        connection.execute("CREATE TABLE departments (id INTEGER PRIMARY KEY, name TEXT)")
+        connection.execute(
+            "CREATE TABLE employees (department_id INTEGER REFERENCES departments(id))"
+        )
+        connection.execute("INSERT INTO departments VALUES (1, 'Research')")
+        connection.execute("INSERT INTO employees VALUES (1)")
+        original = Database.from_connection(connection)
+
+    original.write(db_path)
+    restored = Database.read(db_path)
+    restored.assert_eq(original)
+
+    with sqlite3.connect(db_path) as connection:
+        assert connection.execute("PRAGMA table_info(departments)").fetchone()[5] == 0
+        assert connection.execute("PRAGMA foreign_key_list(employees)").fetchall() == []
+
+
+@pytest.mark.typed
+def test_write_replaces_existing_file(db_path: Path, database: sqlite3.Connection) -> None:
+    database.execute("CREATE TABLE obsolete (value INTEGER)")
+    database.commit()
+    database.close()
+
+    original = Database(dict(fresh_table=pl.DataFrame(dict(value=[7]))))
+    original.write(db_path)
+    restored = Database.read(db_path)
+
+    restored.assert_eq(original)
+
+
+@pytest.mark.typed
+def test_write_unusual_table_and_column_names(db_path: Path) -> None:
+    table_name = 'odd " table'
+    column_name = 'select "value"'
+    original = Database({table_name: pl.DataFrame({column_name: [42]})})
+
+    original.write(db_path)
+    restored = Database.read(db_path)
+
+    restored.assert_eq(original)

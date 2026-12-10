@@ -74,6 +74,54 @@ class Database:
             {table: self._filter_table(self[table], expression) for table in self.table_names()}
         )
 
+    def write(self, db_name: os.PathLike) -> None:
+        """Write all tables to a new SQLite database at `db_name` (will overwrite the file if it already exists)."""
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(db_name)
+        with sqlite3.connect(db_name) as connection:
+            cursor = connection.cursor()
+            for table_name in self.table_names():
+                self._write_table(cursor, table_name, self[table_name])
+
+    @classmethod
+    def _write_table(cls, cursor: sqlite3.Cursor, name: str, table: pl.DataFrame) -> None:
+        cls._create_table(cursor, name, table)
+        cls._insert_rows(cursor, name, table)
+
+    @classmethod
+    def _create_table(cls, cursor: sqlite3.Cursor, name: str, table: pl.DataFrame) -> None:
+        if not table.columns:
+            raise ValueError(f"Cannot write table {name!r} with no columns to SQLite")
+        columns = [
+            f"{cls._quote_identifier(column)} {cls._sqlite_type(dtype)}"
+            for column, dtype in table.schema.items()
+        ]
+        cursor.execute(f"CREATE TABLE {cls._quote_identifier(name)} ({str.join(', ', columns)})")
+
+    @classmethod
+    def _insert_rows(cls, cursor: sqlite3.Cursor, name: str, table: pl.DataFrame) -> None:
+        if table.height > 0:
+            placeholders = str.join(", ", ("?" for _ in table.columns))
+            cursor.executemany(
+                f"INSERT INTO {cls._quote_identifier(name)} VALUES ({placeholders})",
+                table.iter_rows(),
+            )
+
+    @classmethod
+    def _quote_identifier(cls, identifier: str) -> str:
+        quote = '"'
+        return f"{quote}{identifier.replace(quote, quote * 2)}{quote}"
+
+    @classmethod
+    def _sqlite_type(cls, dtype: pl.DataType) -> str:
+        if dtype == pl.Boolean or dtype.is_integer():
+            return "INTEGER"
+        if dtype.is_float():
+            return "FLOAT"
+        if dtype == pl.Binary:
+            return "BLOB"
+        return "TEXT"
+
     @classmethod
     def _filter_table(cls, table: Unmodified[pl.DataFrame], expression: pl.Expr) -> pl.DataFrame:
         with contextlib.suppress(PolarsError):
@@ -90,7 +138,9 @@ class Database:
         table_names = cls.list_table_names(connection.cursor())
         return cls(
             {
-                table_name: pl.read_database(f"SELECT * FROM {table_name!r}", connection)
+                table_name: pl.read_database(
+                    f"SELECT * FROM {cls._quote_identifier(table_name)}", connection
+                )
                 for table_name in table_names
             }
         )
