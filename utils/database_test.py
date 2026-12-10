@@ -35,6 +35,29 @@ def test_from_connection_reads_database(in_memory_database: sqlite3.Connection) 
 
 
 @pytest.mark.typed
+def test_missing_attribute_on_empty_database(in_memory_database: sqlite3.Connection) -> None:
+    db = Database.from_connection(in_memory_database)
+
+    with pytest.raises(AttributeError):
+        db.names  # ruff: ignore[useless-expression]
+    with pytest.raises(KeyError):
+        db["names"]
+
+
+@pytest.mark.typed
+def test_missing_attribute_with_similarly_named_table(
+    in_memory_database: sqlite3.Connection,
+) -> None:
+    in_memory_database.execute("CREATE TABLE plants (name TEXT)")
+    db = Database.from_connection(in_memory_database)
+
+    with pytest.raises(AttributeError):
+        db.plant  # ruff: ignore[useless-expression]
+    with pytest.raises(KeyError):
+        db["plant"]
+
+
+@pytest.mark.typed
 def test_read_reads_database(database: Path) -> None:
     with sqlite3.connect(database) as connection:
         connection.execute("CREATE TABLE books (title TEXT, pages INTEGER)")
