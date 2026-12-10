@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Iterable, MutableMapping
 import contextlib
 import os
@@ -11,7 +13,9 @@ from polars.testing import assert_frame_equal
 
 
 class Database:
-    def __init__(self, data: MutableMapping[str, pl.DataFrame]) -> None:
+    def __init__(self, data: MutableMapping[str, pl.DataFrame] | None = None) -> None:
+        if data is None:
+            data = {}
         self._data = data
 
     def table_names(self) -> Iterable[str]:
@@ -34,17 +38,19 @@ class Database:
     def __repr__(self) -> str:
         return str.join("\n\n", (f"{table}\n{self[table]}" for table in self.table_names()))
 
-    def assert_eq(self, other: Self) -> None:
+    def assert_eq(self, other: Database) -> None:
         """Assert that this database exactly matches another, including float values."""
         self._assert_table_names_equal(other)
         self._assert_tables_equal(other, check_exact=True)
 
-    def assert_close(self, other: Self, *, rel_tol: float = 1e-5, abs_tol: float = 1e-8) -> None:
+    def assert_close(
+        self, other: Database, *, rel_tol: float = 1e-5, abs_tol: float = 1e-8
+    ) -> None:
         """Assert that this database matches another, allowing float values within tolerance."""
         self._assert_table_names_equal(other)
         self._assert_tables_equal(other, check_exact=False, rel_tol=rel_tol, abs_tol=abs_tol)
 
-    def _assert_table_names_equal(self, other: Self) -> None:
+    def _assert_table_names_equal(self, other: Database) -> None:
         self_tables = sorted(self.table_names())
         other_tables = sorted(other.table_names())
         if self_tables != other_tables:
@@ -53,7 +59,7 @@ class Database:
             )
 
     def _assert_tables_equal(
-        self, other: Self, *, check_exact: bool, rel_tol: float = 1e-5, abs_tol: float = 1e-8
+        self, other: Database, *, check_exact: bool, rel_tol: float = 1e-5, abs_tol: float = 1e-8
     ) -> None:
         for table_name in sorted(self.table_names()):
             try:

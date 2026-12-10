@@ -98,6 +98,12 @@ def test_dir(test_path: Path) -> Path:
     return test_path.parent
 
 
+@pytest.fixture
+def snapshot_dir(test_dir: Path) -> Path:
+    """A folder called `snapshots` in the current test directory."""
+    return test_dir / "snapshots"
+
+
 @pytest.fixture(autouse=True)
 def reset_global_id() -> None:
     """Reset all `AutoId` subclasses between each test."""
@@ -105,5 +111,6 @@ def reset_global_id() -> None:
 
 
 @pytest.fixture(autouse=True, scope="session")
-def register_inline_snapshot_alias() -> None:
+def register_inline_snapshot_formats() -> None:
     inline_snapshot.register_format_alias(".snap", ".txt")
+    from ..test_utils import database_snapshot as database_snapshot
