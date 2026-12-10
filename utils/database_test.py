@@ -85,7 +85,6 @@ def test_database_assertions_accept_empty_databases(
 @pytest.mark.parametrize(
     "actual, matches",
     [
-        # Identical
         pytest.param(
             pl.DataFrame(
                 dict(name=["Ivy", "Leo", "Mia"], age=[12, 13, 14], score=[91.0, 88.5, 75.25])
@@ -93,7 +92,6 @@ def test_database_assertions_accept_empty_databases(
             True,
             id="matching-multiple-columns-and-rows",
         ),
-        # Reversed columns
         pytest.param(
             pl.DataFrame(
                 dict(score=[91.0, 88.5, 75.25], age=[12, 13, 14], name=["Ivy", "Leo", "Mia"])
@@ -101,7 +99,6 @@ def test_database_assertions_accept_empty_databases(
             True,
             id="different-column-order",
         ),
-        # Reversed records
         pytest.param(
             pl.DataFrame(
                 dict(name=["Mia", "Leo", "Ivy"], age=[14, 13, 12], score=[75.25, 88.5, 91.0])
