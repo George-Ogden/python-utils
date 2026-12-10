@@ -6,6 +6,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "George Ogden" }]
 dependencies = [
   "extra-type-helpers>=0.8.4",
+  "polars>=2.0.0",
   "typing-extensions>=4.16 ; python_full_version < '3.15'",
 ]
 dynamic = ["version"]
