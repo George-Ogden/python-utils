@@ -1,10 +1,12 @@
 from pathlib import Path
 
-from inline_snapshot import external_file
+from inline_snapshot import external_file, snapshot
 import polars as pl
 import pytest
 
 from utils.database import Database
+
+from .database_snapshot import DatabaseFormat
 
 
 @pytest.mark.typed
@@ -40,3 +42,24 @@ def test_snapshot_floating_database(snapshot_dir: Path) -> None:
     else:
         modified_database.write(snapshot_path)
     assert database == external_file(snapshot_path)
+
+
+@pytest.mark.typed
+def test_database_text_twice(tmp_path: Path) -> None:
+    database = Database(dict(data=pl.DataFrame(dict(value=42))))
+    db_path = tmp_path / "database.sqlite"
+    database.write(db_path)
+    format = DatabaseFormat()
+    assert (
+        format._text(db_path)
+        == format._text(db_path)
+        == snapshot("""\
+data
+shape: (1, 1)
+┌───────┐
+│ value │
+╞═══════╡
+│ 42    │
+└───────┘\
+""")
+    )
