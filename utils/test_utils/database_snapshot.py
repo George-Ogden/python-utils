@@ -1,7 +1,9 @@
 import difflib
 from pathlib import Path
+from typing import ClassVar
 
 from inline_snapshot import BinaryDiff, Format, register_format
+import polars as pl
 from rich.syntax import Syntax
 from rich.text import Text
 
@@ -30,6 +32,8 @@ class SnapshotDatabase(Database):
 class DatabaseFormat(BinaryDiff, Format[Database]):
     suffix = ".sqlite"
 
+    RENDERING_CFG: ClassVar = pl.Config(tbl_hide_column_data_types=True, tbl_rows=-1, tbl_cols=-1)
+
     def is_format_for(self, value: object) -> bool:
         return isinstance(value, Database)
 
@@ -40,7 +44,8 @@ class DatabaseFormat(BinaryDiff, Format[Database]):
         return SnapshotDatabase.read(path)
 
     def _text(self, path: Path) -> str:
-        return repr(self.decode(path))
+        with self.RENDERING_CFG:
+            return repr(self.decode(path))
 
     def rich_show(self, path: Path) -> Text:
         return Text(self._text(path))
