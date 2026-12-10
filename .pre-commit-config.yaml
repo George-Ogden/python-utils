@@ -21,6 +21,7 @@ repos:
         args: [-b, m]
       - id: end-of-file-fixer
         stages: [pre-commit]
+        exclude: \.snap$
       - id: mixed-line-ending
         stages: [pre-commit]
       - id: trailing-whitespace
@@ -33,7 +34,7 @@ repos:
         args: [--assume-in-merge]
 
   - repo: https://github.com/semgrep/pre-commit/
-    rev: v1.187.0
+    rev: v1.189.0
     hooks:
       - id: semgrep
         require_serial: true
@@ -58,13 +59,13 @@ repos:
         args: [--fix]
 
   - repo: https://github.com/scop/pre-commit-shfmt/
-    rev: v3.14.1-1
+    rev: v3.15.0-1
     hooks:
       - id: shfmt
         stages: [pre-commit]
 
   - repo: https://github.com/koalaman/shellcheck-precommit/
-    rev: v0.11.0
+    rev: v0.12.0
     hooks:
       - id: shellcheck
         args: [--severity=warning]
@@ -78,13 +79,13 @@ repos:
         args: [--config, format.skip-magic-trailing-comma = true]
 
   - repo: https://github.com/rbubley/mirrors-prettier/
-    rev: v3.10.1
+    rev: v3.10.2
     hooks:
       - id: prettier
-        exclude: ^docs/
+        exclude: (^docs/)|(\.snap$)
 
   - repo: https://github.com/tombi-toml/tombi-pre-commit/
-    rev: v1.11.3
+    rev: v1.12.0
     hooks:
       - id: tombi-format
         alias: tombi
