@@ -3,6 +3,7 @@ This contains a collection of helpful pytest fixtures.
 They are automatically loaded when this module is installed.
 """
 
+import importlib.util
 from pathlib import Path
 import random
 
@@ -113,4 +114,7 @@ def reset_global_id() -> None:
 @pytest.fixture(autouse=True, scope="session")
 def register_inline_snapshot_formats() -> None:
     inline_snapshot.register_format_alias(".snap", ".txt")
-    from ..test_utils import database_snapshot as database_snapshot
+
+    # Polars is part of the 'database' extras, and is not installed by default.
+    if importlib.util.find_spec("polars") is not None:
+        from ..test_utils import database_snapshot as database_snapshot
