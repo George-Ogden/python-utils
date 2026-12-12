@@ -639,7 +639,9 @@ wheels = [
 name = "georges-utils"
 source = { editable = "." }
 dependencies = [
+    { name = "click" },
     { name = "extra-type-helpers" },
+    { name = "more-itertools" },
     { name = "typing-extensions", marker = "python_full_version < '3.15'" },
 ]
 
@@ -715,8 +717,10 @@ types = [
 
 [package.metadata]
 requires-dist = [
+    { name = "click", specifier = ">=8.0.0" },
     { name = "extra-type-helpers", specifier = ">=0.8.4" },
     { name = "kaleido", marker = "extra == 'plotting'", specifier = ">=1.0.0" },
+    { name = "more-itertools", specifier = ">=10.0.0" },
     { name = "plotly", marker = "extra == 'plotting'", specifier = ">=6" },
     { name = "polars", marker = "extra == 'database'", specifier = ">=2.0.0" },
     { name = "typing-extensions", marker = "python_full_version < '3.15'", specifier = ">=4.16" },

@@ -1,0 +1,169 @@
+from collections.abc import Callable, Iterable, Mapping
+import contextlib
+import dataclasses
+from dataclasses import Field, dataclass
+import operator
+from pathlib import Path
+import sys
+import types
+import typing
+from typing import Any, Self, cast
+
+import click
+from extra_types.type_utils import strict_cast
+import more_itertools as mit
+
+if sys.version_info >= (3, 15):
+    from typing import TypeForm
+else:
+    from typing_extensions import TypeForm
+
+
+@dataclass(frozen=True, kw_only=True)
+class Config:
+    @classmethod
+    def from_dict(cls, d: Mapping[str, Any]) -> Self:
+        return cls(
+            **{field.name: cls._field_from_dict(field, d) for field in dataclasses.fields(cls)}
+        )
+
+    @classmethod
+    def from_kwargs(cls, **kwargs: Any) -> Self:
+        return cls.from_dict(kwargs)
+
+    @classmethod
+    def _field_from_dict(cls, field: Field, d: Mapping[str, Any]) -> Any:
+        typ = strict_cast(TypeForm, field.type)
+        if isinstance(typ, type) and issubclass(typ, Config):
+            return typ.from_dict(d)
+        if field.name not in d and field.default != dataclasses.MISSING:
+            return field.default
+        return strict_cast(typ, d[field.name])
+
+    @classmethod
+    def click_decorator(cls, command: Callable[[Self], None]) -> click.Command:
+
+        def decorated_run_command(**kwargs: Any) -> None:
+            return command(cls.from_dict(kwargs))
+
+        run_command = decorated_run_command
+
+        for option in map(
+            operator.itemgetter(1), mit.unique_everseen(cls._options(), key=operator.itemgetter(0))
+        ):
+            run_command = option(run_command)
+
+        return click.command(
+            context_settings=dict(show_default=True), name="Modularity Experiment"
+        )(run_command)
+
+    @classmethod
+    def _options(cls) -> Iterable[tuple[str, Callable[[Callable], Callable]]]:
+        return mit.flatten(cls._options_for_field(field) for field in dataclasses.fields(cls))
+
+    @classmethod
+    def _options_for_field(
+        cls, field: Field
+    ) -> Iterable[tuple[str, Callable[[Callable], Callable]]]:
+        """
+        Allows customizing click options for a given field.
+        The defaults are quite powerful.
+        """
+        typ = strict_cast(TypeForm, field.type)
+        if isinstance(typ, type) and issubclass(typ, Config):
+            yield from typ._options()
+        else:
+            option_kwargs: dict[str, Any] = cls._options_for_type(typ)
+            if field.default == dataclasses.MISSING:
+                if "required" not in option_kwargs and not option_kwargs.get("is_flag"):
+                    option_kwargs["required"] = True
+            else:
+                option_kwargs["default"] = field.default
+            option_kwargs |= cls._option_overrides(field)
+            params_decls = option_kwargs.pop("param_decls", (cls.to_flag(field.name),))
+            yield (field.name, click.option(*params_decls, **option_kwargs))
+
+    @classmethod
+    def _resolve_type(cls, typ: TypeForm) -> TypeForm:
+        while isinstance(typ, typing.TypeAliasType):
+            typ = strict_cast(TypeForm, typ.__value__)  # type: ignore[unreachable]
+        if (origin := typing.get_origin(typ)) is not None and (
+            args := typing.get_args(typ)
+        ) is not None:
+            typ = origin[tuple(cls._resolve_type(arg) for arg in args)]
+        return typ
+
+    @classmethod
+    def _options_for_type(cls, typ: TypeForm) -> dict[str, Any]:
+        typ = cls._resolve_type(typ)
+        option_kwargs: dict[str, Any] = dict()
+        if (
+            typing.get_origin(typ) is tuple
+            and len(typing.get_args(typ)) == 2
+            and typing.get_args(typ)[1] is ...
+        ):
+            with contextlib.suppress(ValueError):
+                [typ, ellipsis] = typing.get_args(typ)
+                if ellipsis is ...:
+                    option_kwargs["multiple"] = True
+        if (none_union := cls._get_none_union(typ)) is not None:
+            typ = none_union
+            option_kwargs["required"] = False
+        if typing.get_origin(typ) is typing.Literal:
+            typ = cast(TypeForm, click.Choice(typing.get_args(typ)))
+        if typ is Path:
+            typ = cast(TypeForm, click.Path(path_type=Path))
+        if typ is bool:
+            option_kwargs["is_flag"] = True
+        else:
+            option_kwargs["type"] = typ
+        return option_kwargs
+
+    @classmethod
+    def _get_none_union(cls, t: TypeForm) -> TypeForm | None:
+        origin = typing.get_origin(t)
+        args = typing.get_args(t)
+        if origin is typing.Union and types.NoneType in args:
+            return typing.Union[tuple(arg for arg in args if arg != types.NoneType)]  # ruff: ignore[non-pep604-annotation-union]
+        return None
+
+    @classmethod
+    def _option_overrides(cls, field: Field) -> dict[str, Any]:
+        """Override arguments passed to `click.option(...)` by giving keyword arguments."""
+        return {}
+
+    @classmethod
+    def to_flag(cls, name: str) -> str:
+        return "--" + name.replace("_", "-")
+
+    @classmethod
+    def to_short_flag(cls, name: str) -> str:
+        return "-" + name[:1]
+
+    def to_flat_dict(self) -> dict[str, Any]:
+        """
+        Convert to a dictionary with no nested values.
+        This condition is broken if one of the items in the nested config is a dictionary.
+        """
+        d: dict[str, Any] = {}
+        for field in dataclasses.fields(self):
+            value = self._get_json_value(field.name)
+            extra = value.to_flat_dict() if isinstance(value, Config) else {field.name: value}
+            for key, value in extra.items():
+                if d.get(key, value) != value:
+                    raise ValueError(
+                        f"Conflicting values for key {key!r} ({value!r} and {d[key]!r})"
+                    )
+                d[key] = value
+        return d
+
+    def _get_json_value(self, key: str) -> object:
+        """
+        Allows customizing the JSON value corresponding to the given key.
+        By default, it just looks up the attribute like an object.
+        """
+        return getattr(self, key)
+
+
+@dataclass(frozen=True, kw_only=True)
+class UnitConfig(Config): ...
