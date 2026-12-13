@@ -61,8 +61,13 @@ class FromDict:
 class ToFlatDict:
     def to_flat_dict(self) -> dict[str, Any]:
         """
-        Convert to a dictionary with no nested values.
-        This condition is broken if one of the items in the nested config is a dictionary.
+        Convert an object to a dictionary without nested values.
+
+        If a field contains a `ToFlatDict`, this method is called recursively.
+        Otherwise, it is possible to have nesting with fields that contain dictionaries.
+        Sequences currently not expanded or flattened.
+
+        To override the behavior for a key, change the `_get_json_value` method.
         """
         d: dict[str, Any] = {}
         for field in dataclasses.fields(self):
@@ -77,10 +82,6 @@ class ToFlatDict:
         return d
 
     def _get_json_value(self, key: str) -> object:
-        """
-        Allows customizing the JSON value corresponding to the given key.
-        By default, it just looks up the attribute like an object.
-        """
         return getattr(self, key)
 
 
