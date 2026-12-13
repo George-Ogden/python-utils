@@ -2,6 +2,7 @@ from .auto_id import AutoId
 from .box import Box
 from .cached_iterator import cached_iterator
 from .compose import compose
+from .config import Config
 from .decrement import decrement
 from .errors import NotImplementedYetError, UnreachableError, todo, unimplemented, unreachable
 from .identity import identity
@@ -13,6 +14,7 @@ from .round import round
 __all__ = [
     "AutoId",
     "Box",
+    "Config",
     "NotImplementedYetError",
     "UnreachableError",
     "cached_iterator",
