@@ -19,8 +19,8 @@ else:
     from typing_extensions import TypeForm
 
 
-@dataclass(frozen=True, kw_only=True)
-class Config:
+@dataclass(frozen=True)
+class FromDict:
     @classmethod
     def from_dict(cls, d: Mapping[str, Any]) -> Self:
         return cls(
@@ -34,12 +34,41 @@ class Config:
     @classmethod
     def _field_from_dict(cls, field: Field, d: Mapping[str, Any]) -> Any:
         typ = strict_cast(TypeForm, field.type)
-        if isinstance(typ, type) and issubclass(typ, Config):
+        if isinstance(typ, type) and issubclass(typ, FromDict):
             return typ.from_dict(d)
         if field.name not in d and field.default != dataclasses.MISSING:
             return field.default
         return strict_cast(typ, d[field.name])
 
+
+@dataclass(frozen=True)
+class ToFlatDict:
+    def to_flat_dict(self) -> dict[str, Any]:
+        """
+        Convert to a dictionary with no nested values.
+        This condition is broken if one of the items in the nested config is a dictionary.
+        """
+        d: dict[str, Any] = {}
+        for field in dataclasses.fields(self):
+            value = self._get_json_value(field.name)
+            extra = value.to_flat_dict() if isinstance(value, ToFlatDict) else {field.name: value}
+            for key, value in extra.items():
+                if d.get(key, value) != value:
+                    raise ValueError(
+                        f"Conflicting values for key {key!r} ({value!r} and {d[key]!r})"
+                    )
+                d[key] = value
+        return d
+
+    def _get_json_value(self, key: str) -> object:
+        """
+        Allows customizing the JSON value corresponding to the given key.
+        By default, it just looks up the attribute like an object.
+        """
+        return getattr(self, key)
+
+
+class ClickDecorator(FromDict):
     @classmethod
     def click_decorator(cls, command: Callable[[Self], None]) -> click.Command:
 
@@ -140,29 +169,9 @@ class Config:
     def to_short_flag(cls, name: str) -> str:
         return "-" + name[:1]
 
-    def to_flat_dict(self) -> dict[str, Any]:
-        """
-        Convert to a dictionary with no nested values.
-        This condition is broken if one of the items in the nested config is a dictionary.
-        """
-        d: dict[str, Any] = {}
-        for field in dataclasses.fields(self):
-            value = self._get_json_value(field.name)
-            extra = value.to_flat_dict() if isinstance(value, Config) else {field.name: value}
-            for key, value in extra.items():
-                if d.get(key, value) != value:
-                    raise ValueError(
-                        f"Conflicting values for key {key!r} ({value!r} and {d[key]!r})"
-                    )
-                d[key] = value
-        return d
 
-    def _get_json_value(self, key: str) -> object:
-        """
-        Allows customizing the JSON value corresponding to the given key.
-        By default, it just looks up the attribute like an object.
-        """
-        return getattr(self, key)
+@dataclass(frozen=True, kw_only=True)
+class Config(ClickDecorator, FromDict, ToFlatDict): ...
 
 
 @dataclass(frozen=True, kw_only=True)
