@@ -9,7 +9,8 @@ from click.testing import CliRunner
 from extra_types.types import Nat, Prob
 import pytest
 
-from .config import Config, UnitConfig
+from . import Config
+from .config import UnitConfig
 from .test_utils import check_for_errors
 
 
