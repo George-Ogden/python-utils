@@ -209,7 +209,7 @@ class ClickDecorator(FromDict):
     def to_long_arg_name(cls, name: str) -> str:
         """
         Convert a variable name to a long arg name.
-        For example, `mutation_prob -> --mutation-prob`.
+        For example, `mutation_prob` becomes `--mutation-prob`.
         """
         return "--" + name.replace("_", "-")
 
@@ -217,14 +217,19 @@ class ClickDecorator(FromDict):
     def to_short_arg_name(cls, name: str) -> str:
         """
         Convert a variable name to a short arg name.
-        For example, `mutation_prob -> -m`.
+        For example, `mutation_prob` becomes `-m`.
         """
         return "-" + name[:1]
 
 
-@dataclass(frozen=True, kw_only=True)
-class Config(ClickDecorator, FromDict, ToFlatDict): ...
+@dataclass(frozen=True)
+class Config(ClickDecorator, FromDict, ToFlatDict):
+    """
+    A parent class for configurations.
+    It supports: argument parsing with click; building from a dictionary (or mapping); converting to a flat dictionary.
+    All `Config` subclasses must be frozen dataclasses.
+    """
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True)
 class UnitConfig(Config): ...
