@@ -31,7 +31,10 @@ class FromDict:
         All subclasses must also be frozen dataclasses.
 
         If a value is not found, either the default will be used or it will raise a `KeyError`.
-        Fields with `default_factory` are currently not supported.
+        Fields with `default_factory` are currently treated as having no default.
+
+        If two fields have the same name, they are given the same value from the mapping.
+        Unused keys are ignored.
 
         To override the behavior for a field, change the `_field_from_dict` method.
         """
@@ -66,6 +69,7 @@ class ToFlatDict:
         If a field contains a `ToFlatDict`, this method is called recursively.
         Otherwise, it is possible to have nesting with fields that contain dictionaries.
         Sequences currently not expanded or flattened.
+        If there are keys with the same name, they are expected to have the same value (or a `ValueError` is raised).
 
         To override the behavior for a key, change the `_get_json_value` method.
         """
@@ -88,6 +92,30 @@ class ToFlatDict:
 class ClickDecorator(FromDict):
     @classmethod
     def click_decorator(cls, command: Callable[[Self], None]) -> click.Command:
+        """
+        Decorate a function accepting a `ClickDecorator` as a click command.
+
+        Example:
+        ```python
+
+        class MainConfig(ClickDecorator):
+            ...
+
+        @MainConfig.click_decorator
+        def main(config: MainConfig) -> None:
+            ...
+
+        if __name__ == "__main__":
+            main()
+        ```
+
+        This feature is not complete, and will hopefully support more patterns in the future.
+
+        It is possible to override the options given for a field by overriding `_option_overrides`.
+        These are passed into `click.option`.
+        The new options take precedence over existing ones, but both are combined.
+        To override the field name, use "param_decls" as the key.
+        """
 
         def decorated_run_command(**kwargs: Any) -> None:
             return command(cls.from_dict(kwargs))
@@ -99,9 +127,7 @@ class ClickDecorator(FromDict):
         ):
             run_command = option(run_command)
 
-        return click.command(
-            context_settings=dict(show_default=True), name="Modularity Experiment"
-        )(run_command)
+        return click.command(context_settings=dict(show_default=True))(run_command)
 
     @classmethod
     def _options(cls) -> Iterable[tuple[str, Callable[[Callable], Callable]]]:
@@ -111,10 +137,6 @@ class ClickDecorator(FromDict):
     def _options_for_field(
         cls, field: Field
     ) -> Iterable[tuple[str, Callable[[Callable], Callable]]]:
-        """
-        Allows customizing click options for a given field.
-        The defaults are quite powerful.
-        """
         typ = strict_cast(TypeForm, field.type)
         if isinstance(typ, type) and issubclass(typ, Config):
             yield from typ._options()
@@ -175,15 +197,22 @@ class ClickDecorator(FromDict):
 
     @classmethod
     def _option_overrides(cls, field: Field) -> dict[str, Any]:
-        """Override arguments passed to `click.option(...)` by giving keyword arguments."""
         return {}
 
     @classmethod
     def to_flag(cls, name: str) -> str:
+        """
+        Convert a variable name to a long flag.
+        For example, `mutation_prob -> --mutation-prob`.
+        """
         return "--" + name.replace("_", "-")
 
     @classmethod
     def to_short_flag(cls, name: str) -> str:
+        """
+        Convert a variable name to a short flag.
+        For example, `mutation_prob -> -m`.
+        """
         return "-" + name[:1]
 
 
