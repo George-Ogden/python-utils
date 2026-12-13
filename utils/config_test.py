@@ -81,10 +81,27 @@ class MultipleConfig(Config):
 class LoggingConfig(Config):
     db_path: Path = Path("default_path")
 
+    @classmethod
+    def _get_arg_names(cls, name: str) -> tuple[str, ...]:
+        if name == "db_path":
+            return (cls.to_short_arg_name(name), cls.to_long_arg_name(name))
+        return super()._get_arg_names(name)
+
     def _get_json_value(self, key: str) -> object:
         if key == "db_path":
             return os.fspath(self.db_path)
         return super()._get_json_value(key)
+
+
+@dataclass(frozen=True)
+class MultipleNameConfig(ClickDecorator):
+    name: int
+
+    @classmethod
+    def _get_arg_names(cls, name: str) -> tuple[str, ...]:
+        if name == "name":
+            return ("-o", cls.to_long_arg_name(name), cls.to_long_arg_name("other_name"))
+        return super()._get_arg_names(name)
 
 
 @pytest.mark.parametrize(
@@ -142,6 +159,8 @@ def test_config_from_dict[T: FromDict](
         (LoggingConfig, ["--db-path", "tmp.sqlite"], LoggingConfig(db_path=Path("tmp.sqlite"))),
         # Default path.
         (LoggingConfig, [], LoggingConfig(db_path=Path("default_path"))),
+        # Short name.
+        (LoggingConfig, ["-d", "path"], LoggingConfig(db_path=Path("path"))),
         # Single nested config default.
         (ReproductionConfig, [], ReproductionConfig()),
         # Single nested config override all.
@@ -160,6 +179,8 @@ def test_config_from_dict[T: FromDict](
         (FlagConfig, ["--flag"], FlagConfig(True)),
         # Flag absent.
         (FlagConfig, [], FlagConfig(flag=False)),
+        # Invalid short flag.
+        (FlagConfig, ["--f"], click.exceptions.NoSuchOption),
         # Literal config valid.
         (LiteralConfig, ["--value", "a"], LiteralConfig("a")),
         # Literal config invalid.
@@ -198,6 +219,11 @@ def test_config_from_dict[T: FromDict](
             ["--multiple", "1", "--multiple", "2", "--multiple", "3"],
             MultipleConfig((1, 2, 3)),
         ),
+        # Multiple names.
+        (MultipleNameConfig, ["--name", "1"], MultipleNameConfig(name=1)),
+        (MultipleNameConfig, ["--other-name", "2"], MultipleNameConfig(name=2)),
+        (MultipleNameConfig, ["-o", "3"], MultipleNameConfig(name=3)),
+        (MultipleNameConfig, ["--o", "4"], click.exceptions.NoSuchOption),
     ],
 )
 def test_config_from_cli[T: ClickDecorator](

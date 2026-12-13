@@ -113,8 +113,10 @@ class ClickDecorator(FromDict):
 
         It is possible to override the options given for a field by overriding `_option_overrides`.
         These are passed into `click.option`.
+        To override the argument names, override `_get_arg_names`, and ensure that the first long argument name is `ClickDecorator.to_long_arg_name(name).`
         The new options take precedence over existing ones, but both are combined.
-        To override the field name, use "param_decls" as the key.
+
+        If two fields have the same name, only the overrides for the first one are used and they receive the same value.
         """
 
         def decorated_run_command(**kwargs: Any) -> None:
@@ -148,8 +150,8 @@ class ClickDecorator(FromDict):
             else:
                 option_kwargs["default"] = field.default
             option_kwargs |= cls._option_overrides(field)
-            params_decls = option_kwargs.pop("param_decls", (cls.to_flag(field.name),))
-            yield (field.name, click.option(*params_decls, **option_kwargs))
+            arg_names = cls._get_arg_names(field.name)
+            yield (field.name, click.option(*arg_names, **option_kwargs))
 
     @classmethod
     def _resolve_type(cls, typ: TypeForm) -> TypeForm:
@@ -200,17 +202,21 @@ class ClickDecorator(FromDict):
         return {}
 
     @classmethod
-    def to_flag(cls, name: str) -> str:
+    def _get_arg_names(cls, name: str) -> tuple[str, ...]:
+        return (cls.to_long_arg_name(name),)
+
+    @classmethod
+    def to_long_arg_name(cls, name: str) -> str:
         """
-        Convert a variable name to a long flag.
+        Convert a variable name to a long arg name.
         For example, `mutation_prob -> --mutation-prob`.
         """
         return "--" + name.replace("_", "-")
 
     @classmethod
-    def to_short_flag(cls, name: str) -> str:
+    def to_short_arg_name(cls, name: str) -> str:
         """
-        Convert a variable name to a short flag.
+        Convert a variable name to a short arg name.
         For example, `mutation_prob -> -m`.
         """
         return "-" + name[:1]
