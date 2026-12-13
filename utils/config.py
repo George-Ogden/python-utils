@@ -160,7 +160,12 @@ class ClickDecorator(FromDict):
         if (origin := typing.get_origin(typ)) is not None and (
             args := typing.get_args(typ)
         ) is not None:
-            typ = origin[tuple(cls._resolve_type(arg) for arg in args)]
+            args = tuple(cls._resolve_type(arg) for arg in args)
+            typ = (
+                cast(TypeForm[Any], typing.Union[args])  # ruff: ignore[non-pep604-annotation-union]
+                if origin is types.UnionType
+                else origin[args]
+            )
         return typ
 
     @classmethod
