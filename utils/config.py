@@ -52,7 +52,7 @@ class FromDict:
 
     @classmethod
     def _field_from_dict(cls, field: Field, d: Mapping[str, Any]) -> Any:
-        typ = strict_cast(TypeForm, field.type)
+        typ = strict_cast(TypeForm[Any], field.type)
         if isinstance(typ, type) and issubclass(typ, FromDict):
             return typ.from_dict(d)
         if field.name not in d and field.default != dataclasses.MISSING:
@@ -139,7 +139,7 @@ class ClickDecorator(FromDict):
     def _options_for_field(
         cls, field: Field
     ) -> Iterable[tuple[str, Callable[[Callable], Callable]]]:
-        typ = strict_cast(TypeForm, field.type)
+        typ = strict_cast(TypeForm[Any], field.type)
         if isinstance(typ, type) and issubclass(typ, Config):
             yield from typ._options()
         else:
@@ -154,9 +154,9 @@ class ClickDecorator(FromDict):
             yield (field.name, click.option(*arg_names, **option_kwargs))
 
     @classmethod
-    def _resolve_type(cls, typ: TypeForm) -> TypeForm:
+    def _resolve_type(cls, typ: TypeForm[Any]) -> TypeForm[Any]:
         while isinstance(typ, typing.TypeAliasType):
-            typ = strict_cast(TypeForm, typ.__value__)  # type: ignore[unreachable]
+            typ = strict_cast(TypeForm[Any], typ.__value__)  # type: ignore[unreachable]
         if (origin := typing.get_origin(typ)) is not None and (
             args := typing.get_args(typ)
         ) is not None:
@@ -164,7 +164,7 @@ class ClickDecorator(FromDict):
         return typ
 
     @classmethod
-    def _options_for_type(cls, typ: TypeForm) -> dict[str, Any]:
+    def _options_for_type(cls, typ: TypeForm[Any]) -> dict[str, Any]:
         typ = cls._resolve_type(typ)
         option_kwargs: dict[str, Any] = dict()
         if (
@@ -180,9 +180,9 @@ class ClickDecorator(FromDict):
             typ = none_union
             option_kwargs["required"] = False
         if typing.get_origin(typ) is typing.Literal:
-            typ = cast(TypeForm, click.Choice(typing.get_args(typ)))
+            typ = cast(TypeForm[Any], click.Choice(typing.get_args(typ)))
         if typ is Path:
-            typ = cast(TypeForm, click.Path(path_type=Path))
+            typ = cast(TypeForm[Any], click.Path(path_type=Path))
         if typ is bool:
             option_kwargs["is_flag"] = True
         else:
@@ -190,7 +190,7 @@ class ClickDecorator(FromDict):
         return option_kwargs
 
     @classmethod
-    def _get_none_union(cls, t: TypeForm) -> TypeForm | None:
+    def _get_none_union[T](cls, t: TypeForm[T]) -> TypeForm[T] | None:
         origin = typing.get_origin(t)
         args = typing.get_args(t)
         if origin is typing.Union and types.NoneType in args:
