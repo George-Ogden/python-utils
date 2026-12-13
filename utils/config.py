@@ -23,12 +23,28 @@ else:
 class FromDict:
     @classmethod
     def from_dict(cls, d: Mapping[str, Any]) -> Self:
+        """
+        Convert a flat dictionary to a nested dataclass.
+
+        Any subclasses of `FromDict` will call this method recursively.
+        For all other fields, it will look up the value in the given mapping.
+        All subclasses must also be frozen dataclasses.
+
+        If a value is not found, either the default will be used or it will raise a `KeyError`.
+        Fields with `default_factory` are currently not supported.
+
+        To override the behavior for a field, change the `_field_from_dict` method.
+        """
         return cls(
             **{field.name: cls._field_from_dict(field, d) for field in dataclasses.fields(cls)}
         )
 
     @classmethod
     def from_kwargs(cls, **kwargs: Any) -> Self:
+        """
+        Build a nested object from its kwargs.
+        This calls `from_dict` internally.
+        """
         return cls.from_dict(kwargs)
 
     @classmethod

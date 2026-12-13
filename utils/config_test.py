@@ -1,4 +1,5 @@
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import Field, dataclass, field
 import json
 import os
 from pathlib import Path
@@ -10,8 +11,20 @@ from extra_types.types import Nat, Prob
 import pytest
 
 from . import Config
-from .config import UnitConfig
+from .config import ClickDecorator, FromDict, UnitConfig
 from .test_utils import check_for_errors
+
+
+@dataclass(frozen=True, kw_only=True)
+class CustomFieldFromDict(FromDict):
+    x: Nat
+    y: Nat
+
+    @classmethod
+    def _field_from_dict(cls, field: Field, d: Mapping[str, Any]) -> Any:
+        if field.name == "x":
+            return abs(d["x"])
+        return super()._field_from_dict(field, d)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -99,9 +112,13 @@ class LoggingConfig(Config):
         (MutationConfig, dict(), MutationConfig()),
         # Extra key.
         (MutationConfig, dict(mutation_prob=0.1, unused=None), MutationConfig(mutation_prob=0.1)),
+        # Custom field from dict.
+        (CustomFieldFromDict, dict(x=3, y=4), CustomFieldFromDict(x=3, y=4)),
+        (CustomFieldFromDict, dict(x=-3, y=4), CustomFieldFromDict(x=3, y=4)),
+        (CustomFieldFromDict, dict(x=-3, y=-4), TypeError),
     ],
 )
-def test_config_from_dict[T: Config](
+def test_config_from_dict[T: FromDict](
     typ: type[T], d: dict[str, Any], expected: T | type[Exception]
 ) -> None:
     with check_for_errors(expected):
@@ -183,7 +200,7 @@ def test_config_from_dict[T: Config](
         ),
     ],
 )
-def test_config_from_cli[T: Config](
+def test_config_from_cli[T: ClickDecorator](
     typ: type[T], args: list[str], expected: T | type[Exception]
 ) -> None:
     runner = CliRunner(catch_exceptions=False)
