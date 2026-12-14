@@ -660,6 +660,9 @@ dev = [
     { name = "inline-snapshot" },
     { name = "linter" },
     { name = "mirror-rorrim" },
+    { name = "mkdocs" },
+    { name = "mkdocs-material" },
+    { name = "mkdocstrings", extra = ["python"] },
     { name = "more-itertools" },
     { name = "mypy" },
     { name = "mypy-pytest-plugin" },
@@ -717,7 +720,7 @@ types = [
 
 [package.metadata]
 requires-dist = [
-    { name = "click", specifier = ">=8.0.0" },
+    { name = "click", specifier = ">=8.2.0" },
     { name = "extra-type-helpers", specifier = ">=0.8.4" },
     { name = "kaleido", marker = "extra == 'plotting'", specifier = ">=1.0.0" },
     { name = "more-itertools", specifier = ">=10.0.0" },
@@ -733,6 +736,9 @@ dev = [
     { name = "inline-snapshot" },
     { name = "linter", git = "https://github.com/George-Ogden/linter" },
     { name = "mirror-rorrim", marker = "python_full_version >= '3.12'", git = "https://github.com/George-Ogden/mirror-rorrim" },
+    { name = "mkdocs", specifier = "<2" },
+    { name = "mkdocs-material" },
+    { name = "mkdocstrings", extras = ["python"] },
     { name = "more-itertools" },
     { name = "mypy" },
     { name = "mypy-pytest-plugin", marker = "python_full_version >= '3.12'", git = "https://github.com/George-Ogden/mypy-pytest" },
