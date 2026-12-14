@@ -50,6 +50,9 @@ unfixable = [
   "map-without-explicit-strict",
   "zip-without-explicit-strict",
 ]
+
+extend-safe-fixes = ["unconventional-import-alias"]
+
 preview = true
 
 [lint.isort]
