@@ -34,6 +34,7 @@ database = [
 dev = [
   "mirror-rorrim ; python_full_version >= '3.12'",
   "py-spy",
+  { include-group = "docs" },
   { include-group = "lint" },
   { include-group = "test" },
   { include-group = "types" },
@@ -42,6 +43,7 @@ docs = [
   "mkdocs<2",
   "mkdocs-material",
   "mkdocstrings[python]",
+  "zensical>=0.1.6",
 ]
 lint = [
   "linter==2.1.3",
