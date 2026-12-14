@@ -43,6 +43,7 @@ docs = [
   "mkdocs<2",
   "mkdocs-material",
   "mkdocstrings[python]",
+  "zensical>=0.1.6",
 ]
 lint = [
   "linter==2.1.3",
