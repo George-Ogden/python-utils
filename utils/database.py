@@ -80,7 +80,7 @@ class Database:
             {table: self._filter_table(self[table], expression) for table in self.table_names()}
         )
 
-    def write(self, db_name: os.PathLike) -> None:
+    def write(self, db_name: os.PathLike | str) -> None:
         """Write all tables to a new SQLite database at `db_name` (will overwrite the file if it already exists)."""
         with contextlib.suppress(FileNotFoundError):
             os.remove(db_name)
@@ -135,7 +135,7 @@ class Database:
         return table
 
     @classmethod
-    def read(cls, db_name: os.PathLike) -> Self:
+    def read(cls, db_name: os.PathLike | str) -> Self:
         with open(db_name):
             return cls.from_connection(sqlite3.connect(db_name))
 
