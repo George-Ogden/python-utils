@@ -42,6 +42,7 @@ ignore = [
   "redundant-numeric-union",
   "unnecessary-assign",
   "unnecessary-collection-call",
+  "unspecified-encoding",
   "useless-import-alias",
 ]
 

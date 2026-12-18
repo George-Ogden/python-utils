@@ -48,8 +48,8 @@ docs = [
 lint = [
   "linter==2.1.3",
   "prek",
-  "ruff==0.17.7",
-  "semgrep==1.189.0",
+  "ruff==0.17.8",
+  "semgrep==1.190.0",
 ]
 test = [
   "georges-utils[database,plotting]",
@@ -63,7 +63,7 @@ test = [
 types = [
   "mypy",
   "mypy-pytest-plugin ; python_full_version >= '3.12'",
-  "ty==1.4.0",
+  "ty==1.5.0",
   { include-group = "test" },
 ]
 neovim = [

@@ -34,7 +34,7 @@ repos:
         args: [--assume-in-merge]
 
   - repo: https://github.com/semgrep/pre-commit/
-    rev: v1.189.0
+    rev: v1.190.0
     hooks:
       - id: semgrep
         require_serial: true
@@ -71,7 +71,7 @@ repos:
         args: [--severity=warning]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit/
-    rev: v0.17.7
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         args: [--fix]

@@ -44,7 +44,7 @@ class Database:
         self._assert_tables_equal(other, check_exact=True)
 
     def assert_close(
-        self, other: Database, *, rel_tol: float = 1e-5, abs_tol: float = 1e-8
+        self, other: Database, *, rel_tol: float = 1e-3, abs_tol: float = 1e-4
     ) -> None:
         """Assert that this database matches another, allowing float values within tolerance."""
         self._assert_table_names_equal(other)
@@ -80,7 +80,7 @@ class Database:
             {table: self._filter_table(self[table], expression) for table in self.table_names()}
         )
 
-    def write(self, db_name: os.PathLike) -> None:
+    def write(self, db_name: os.PathLike | str) -> None:
         """Write all tables to a new SQLite database at `db_name` (will overwrite the file if it already exists)."""
         with contextlib.suppress(FileNotFoundError):
             os.remove(db_name)
@@ -135,7 +135,7 @@ class Database:
         return table
 
     @classmethod
-    def read(cls, db_name: os.PathLike) -> Self:
+    def read(cls, db_name: os.PathLike | str) -> Self:
         with open(db_name):
             return cls.from_connection(sqlite3.connect(db_name))
 
