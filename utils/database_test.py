@@ -1,6 +1,8 @@
 from collections.abc import Callable, Generator
+import functools
 from pathlib import Path
 import sqlite3
+from typing import Any
 
 import polars as pl
 import pytest
@@ -340,3 +342,46 @@ def test_write_unusual_table_and_column_names(db_path: Path) -> None:
     restored = Database.read(db_path)
 
     restored.assert_eq(original)
+
+
+@pytest.mark.typed
+def test_from_connection_reads_consistent_snapshot(
+    db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer = sqlite3.connect(db_path, isolation_level=None)
+
+    writer.execute("PRAGMA journal_mode=WAL")  # Allow committing during read.
+    writer.execute("CREATE TABLE table_1 (id INTEGER PRIMARY KEY AUTOINCREMENT)")
+    writer.execute("CREATE TABLE table_2 (id INTEGER PRIMARY KEY AUTOINCREMENT)")
+
+    def write_pair() -> None:
+        writer.execute("BEGIN")
+        writer.execute("INSERT INTO table_1 DEFAULT VALUES")
+        writer.execute("INSERT INTO table_2 DEFAULT VALUES")
+        writer.execute("COMMIT")
+
+    write_pair()
+
+    # After the first table is read, commit another row to both tables.
+    real_read_database = pl.read_database
+    calls = 0
+
+    @functools.wraps(real_read_database)
+    def read_then_write(*args: Any, **kwargs: Any) -> None:
+        nonlocal calls
+        result = real_read_database(*args, **kwargs)
+        calls += 1
+        if calls == 1:
+            write_pair()
+        return result
+
+    monkeypatch.setattr(pl, "read_database", read_then_write)
+
+    reader = sqlite3.connect(db_path)
+    db = Database.from_connection(reader)
+
+    # Wrote twice but returns one snapshot.
+    assert calls == 2
+    assert len(db.table_1) == len(db.table_2) == 1
+    assert writer.execute("SELECT COUNT(*) FROM table_1").fetchone() == (2,)
+    assert writer.execute("SELECT COUNT(*) FROM table_2").fetchone() == (2,)
