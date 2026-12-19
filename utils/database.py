@@ -141,15 +141,23 @@ class Database:
 
     @classmethod
     def from_connection(cls, connection: sqlite3.Connection) -> Self:
-        table_names = cls.list_table_names(connection.cursor())
-        return cls(
-            {
-                table_name: pl.read_database(
-                    f"SELECT * FROM {cls._quote_identifier(table_name)}", connection
-                )
-                for table_name in table_names
-            }
-        )
+        already_in_transaction = not connection.in_transaction
+        if already_in_transaction:
+            connection.execute("BEGIN")
+        try:
+            table_names = cls.list_table_names(connection.cursor())
+            return cls(
+                {
+                    table_name: pl.read_database(
+                        f"SELECT * FROM {cls._quote_identifier(table_name)}", connection
+                    )
+                    for table_name in table_names
+                }
+            )
+        finally:
+            if already_in_transaction:
+                # Read only transaction.
+                connection.rollback()
 
     @classmethod
     def list_table_names(cls, cursor: sqlite3.Cursor) -> list[str]:
